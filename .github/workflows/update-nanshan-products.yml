@@ -1,0 +1,67 @@
+name: 每月更新南山商品 DM 與條款索引
+
+on:
+  schedule:
+    # 每月 1 日 UTC 00:00（台灣時間每月 1 日早上 08:00）自動執行
+    - cron: "0 0 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-nanshan-products
+  cancel-in-progress: false
+
+jobs:
+  update-products:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: 簽出專案程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝抓取與 PDF 解析套件
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pymupdf
+
+      - name: 抓取南山人壽全分類商品 DM 與條款並重建索引
+        run: |
+          python products/scripts/fetch_nanshan.py --workers 6
+
+      - name: 檢查產出資料完整性
+        run: |
+          python - <<'EOF'
+          import json
+          raw = open("products/data/catalog.js", encoding="utf-8").read()
+          assert raw.startswith("window.NANSHAN_CATALOG="), "catalog.js 格式異常"
+          data = json.loads(raw[len("window.NANSHAN_CATALOG="):-2])
+          stats = data.get("stats", {})
+          total = len(data.get("products", []))
+          active = stats.get("active_products", total)
+          discontinued = stats.get("discontinued_products", 0)
+          print(f"Verified catalog: total={total}, active={active}, discontinued={discontinued}, updated_at={data.get('updated_at')}")
+          assert active >= 50, f"販售中商品筆數過少 ({active})，中止提交以避免覆蓋舊資料"
+          EOF
+
+      - name: 若資料有異動則自動提交並推送
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add products/data/
+          if git diff --cached --quiet; then
+            echo "商品資料與前次相同，無需提交。"
+          else
+            DATE_TW=$(TZ=Asia/Taipei date +"%Y-%m-%d")
+            git commit -m "chore(products): 自動更新南山商品 DM 與條款索引 (${DATE_TW})"
+            git push
+            echo "已成功推送最新商品索引至遠端分支。"
+          fi
