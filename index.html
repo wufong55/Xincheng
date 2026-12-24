@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>鑫成通訊處｜行政輔助功能模組</title>
+  <!-- 鑫成 APP 圖示（瀏覽器分頁 / iOS iPad 主畫面 / Android PWA） -->
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f2540">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="鑫成模組">
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body>
+  <header class="portal-header">
+    <div class="portal-header-inner">
+      <div class="portal-brand">
+        <img src="./icon-192.png" alt="鑫成 APP 圖示" class="portal-logo-img" width="58" height="58">
+        <div>
+          <h1>鑫成通訊處 行政輔助功能模組</h1>
+          <p>日常行政排程、海報產製與團隊協作工具總入口（支援電腦、iPad 與手機加入主畫面）</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-main">
+    <section class="section-head">
+      <h2>現有功能模組</h2>
+      <span class="section-badge">點擊卡片立即開啟</span>
+    </section>
+
+    <div class="module-grid">
+      <!-- 模組 1：週會/晨會課表系統（支援 116 年、117 年與後續年度） -->
+      <a href="./schedule/schedule.html" class="module-card">
+        <div class="card-top">
+          <div class="card-icon icon-amber">課表</div>
+          <span id="schedule-116-status" class="status-pill status-ready">支援多年份切換</span>
+        </div>
+        <h3 class="card-title">週會／晨會課表系統（116年～後續年度）</h3>
+        <p class="card-desc">
+          支援 116 年、117 年及後續年度切換，自動連線抓取行政院最新公告國定假日與補假（未公告年度自動推算），並提供值星連動、批次排班與 A4／B4／A3 張貼海報 PDF 輸出。
+        </p>
+        <div class="card-tags">
+          <span>多年份切換</span>
+          <span>自動抓國定假日</span>
+          <span>值星連動</span>
+          <span>PDF 海報輸出</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-path">schedule/schedule.html</span>
+          <span class="card-cta">開啟使用 →</span>
+        </div>
+      </a>
+
+      <!-- 模組 2：SAM 百分卡活動量管理系統 -->
+      <a href="./SAM/index.html" class="module-card">
+        <div class="card-top">
+          <img src="./SAM/icon.svg" alt="SAM 百分卡圖示" class="card-icon-img" width="48" height="48">
+          <span class="status-pill status-blue">Google 行事曆雙向同步</span>
+        </div>
+        <h3 class="card-title">SAM 百分卡活動量管理系統</h3>
+        <p class="card-desc">
+          專為推銷與增員百分卡打造的純前端行事曆工具，支援活動積木拖拉排程、日／週／月檢視、即時百分卡計分報表匯出 CSV，以及 Google 行事曆「百分卡活動量」專屬子日曆雙向同步。
+        </p>
+        <div class="card-tags">
+          <span>推銷百分卡</span>
+          <span>增員百分卡</span>
+          <span>Google 雙向同步</span>
+          <span>週／月報表</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-path">SAM/index.html</span>
+          <span class="card-cta">開啟使用 →</span>
+        </div>
+      </a>
+    </div>
+
+    <section class="info-box">
+      <h3>💡 跨裝置使用與備份小提醒</h3>
+      <ul>
+        <li>各模組資料皆自動儲存在您目前裝置的瀏覽器本機空間，重新整理或從首頁進出均<strong>不會遺失已輸入的資料</strong>。</li>
+        <li>若需將電腦編輯的內容轉移到 iPad／手機（或轉移至 GitHub Pages 正式網址），請使用模組內的「<strong>匯出備份（.json）</strong>」與「<strong>匯入還原</strong>」功能。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="portal-footer">
+    鑫成通訊處 行政模組中心
+  </footer>
+
+  <script>
+    // 唯讀檢查各年度課表是否已有本機編輯紀錄，於首頁卡片顯示提示（絕不修改資料）
+    (function () {
+      try {
+        let totalEditedMonths = 0;
+        const editedYears = [];
+        for (let y = 116; y <= 125; y++) {
+          const raw = localStorage.getItem('xincheng_schedule_' + y + '_v1');
+          if (!raw) continue;
+          const data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.months)) continue;
+          let count = 0;
+          data.months.forEach(function (m) {
+            const hasDuty = (m.dutyManagers && m.dutyManagers.trim()) || (m.dutyOfficers && m.dutyOfficers.trim());
+            const hasCustomRow = Array.isArray(m.rows) && m.rows.some(function (r) {
+              return (r.host && r.host.trim()) || (r.av && r.av.trim()) ||
+                (r.topic && r.topic.trim() && !r.isAutoHoliday && r.speaker !== '假日愉快');
+            });
+            if (hasDuty || hasCustomRow) count++;
+          });
+          if (count > 0) {
+            totalEditedMonths += count;
+            editedYears.push(y + '年');
+          }
+        }
+        if (totalEditedMonths > 0) {
+          const badge = document.getElementById('schedule-116-status');
+          if (badge) {
+            badge.textContent = '✓ 已有 ' + editedYears.join('、') + ' 共 ' + totalEditedMonths + ' 個月紀錄';
+            badge.classList.remove('status-ready');
+            badge.classList.add('status-saved');
+          }
+        }
+      } catch (e) {
+        // 忽略無法讀取的情況
+      }
+    })();
+  </script>
+</body>
+</html>

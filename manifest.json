@@ -1,0 +1,24 @@
+{
+  "name": "鑫成通訊處 行政輔助功能模組",
+  "short_name": "鑫成模組",
+  "description": "鑫成通訊處日常行政排程、週會/晨會課表與 SAM 百分卡活動量管理總入口",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f2540",
+  "theme_color": "#0f2540",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>鑫成通訊處 週會/晨會課表系統</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+  <meta name="theme-color" content="#0f2540">
+  <link rel="stylesheet" href="styles.css">
+  <script src="../libs/html2canvas.min.js"></script>
+  <script src="../libs/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <!-- 主應用程式介面（列印時自動隱藏） -->
+  <div id="app-shell" class="app-shell no-print">
+    <!-- 頂部功能導覽列 -->
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <div class="brand-area">
+          <a href="../index.html" class="back-home-link" title="返回鑫成通訊處行政模組首頁">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>首頁</span>
+          </a>
+          <div id="brand-badge" class="brand-badge">116</div>
+          <div>
+            <div class="title-year-row">
+              <h1 id="app-title" class="app-title">鑫成通訊處 116年 週會／晨會課表系統</h1>
+              <div class="year-switcher">
+                <label for="year-select" class="sr-only">切換年度</label>
+                <select id="year-select" class="year-select" title="切換民國年度（自動產生日期、星期並抓取公告國定假日）">
+                  <option value="116" selected>116年（2027）</option>
+                  <option value="117">117年（2028）</option>
+                  <option value="118">118年（2029）</option>
+                  <option value="119">119年（2030）</option>
+                  <option value="120">120年（2031）</option>
+                </select>
+                <button id="btn-sync-holidays" class="btn-sync-holidays" type="button" title="即時連線抓取該年度行政院已公告之最新國定假日與補假（不會覆蓋您已輸入的課程）">
+                  🔄 同步國定假日
+                </button>
+              </div>
+            </div>
+            <p class="app-subtitle">
+              <span id="save-status" class="save-status">✓ 已自動儲存於本機</span>
+              <span class="divider">｜</span>
+              <span id="holiday-source-badge" class="holiday-badge">內建 116 年行政院正式公告國定假日</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="export-controls">
+          <div class="paper-size-group" title="選擇 PDF 與列印海報紙張尺寸">
+            <label for="paper-size-select">海報尺寸</label>
+            <select id="paper-size-select" class="select-control">
+              <option value="a4" selected>A4 直式（標準）</option>
+              <option value="b4">B4 直式（中型海報）</option>
+              <option value="a3">A3 直式（大型張貼海報）</option>
+            </select>
+          </div>
+
+          <button id="btn-export-month-pdf" class="btn btn-primary" type="button" title="直接下載本月課表 PDF 檔">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>下載本月 PDF</span>
+          </button>
+
+          <button id="btn-export-year-pdf" class="btn btn-secondary" type="button" title="將 116 年 1～12 月合併輸出成單一 PDF 檔">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+            <span>下載全年 PDF</span>
+          </button>
+
+          <button id="btn-print-poster" class="btn btn-accent" type="button" title="開啟瀏覽器向量列印對話框，適合大尺寸海報高解析度列印">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>列印海報</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 12 個月分頁切換列 -->
+    <nav class="month-nav-wrap" aria-label="116年月份選擇">
+      <div id="month-tabs" class="month-tabs"></div>
+    </nav>
+
+    <!-- 主要工作區 -->
+    <main class="workspace">
+      <!-- 本月值星與快捷設定面板 -->
+      <section class="control-panel">
+        <div class="panel-grid">
+          <div class="field-group">
+            <label for="input-duty-managers">
+              值星經理名字
+              <span class="field-hint">多位請用「、」或逗號分隔</span>
+            </label>
+            <input
+              id="input-duty-managers"
+              type="text"
+              class="text-input"
+              placeholder="例如：徐政峰、潘美玲"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field-group">
+            <label for="input-duty-officers">
+              值星襄理／主任名字
+              <span class="field-hint">輸入後將自動出現在「主持」與「視訊/音效」選單</span>
+            </label>
+            <input
+              id="input-duty-officers"
+              type="text"
+              class="text-input"
+              placeholder="例如：陳心俞 襄理、陳冠蓉 主任、林媺倫 主任、張翔甯 主任"
+              autocomplete="off"
+            >
+          </div>
+        </div>
+
+        <!-- 偵測到的值星候選名單預覽 -->
+        <div class="parsed-duty-bar">
+          <span class="parsed-label">本月可選值星名單：</span>
+          <div id="parsed-duty-chips" class="parsed-chips"></div>
+        </div>
+
+        <!-- 晨會流程設定 -->
+        <div class="flow-row">
+          <label for="input-meeting-flow">晨會流程文字</label>
+          <input
+            id="input-meeting-flow"
+            type="text"
+            class="text-input flow-input"
+            placeholder="(1)09:00–09:30 視訊 →09:30–10:00 講師時間 →各主委佈達，明日課程佈達"
+          >
+        </div>
+
+        <!-- 工具操作列 -->
+        <div class="toolbar-actions">
+          <div class="toolbar-left">
+            <button id="btn-toggle-batch" class="btn btn-outline btn-sm" type="button">
+              ⚡ 批次填入值星（主持／視訊音效）
+            </button>
+            <button id="btn-apply-fixed" class="btn btn-outline btn-sm" type="button" title="自動於非假日週三填入「新高峰運作」、週五填入「各區PEP」">
+              📋 套用固定課程（週三／週五）
+            </button>
+            <button id="btn-toggle-preview" class="btn btn-outline btn-sm" type="button">
+              👁️ 純淨海報預覽
+            </button>
+          </div>
+
+          <div class="toolbar-right">
+            <button id="btn-export-json" class="btn btn-ghost btn-sm" type="button" title="將全年 12 個月課表資料匯出成 JSON 檔備份">
+              匯出備份
+            </button>
+            <button id="btn-import-json" class="btn btn-ghost btn-sm" type="button" title="從 JSON 備份檔還原全年課表資料">
+              匯入還原
+            </button>
+            <input id="file-import-json" type="file" accept=".json,application/json" hidden>
+            <button id="btn-reset-month" class="btn btn-danger-ghost btn-sm" type="button" title="重設本月為 116 年預設空白課表（保留國定假日）">
+              重設本月
+            </button>
+          </div>
+        </div>
+
+        <!-- 批次填入值星抽屜面板 -->
+        <div id="batch-panel" class="batch-panel hidden">
+          <div class="batch-header">
+            <strong>批次填入值星人員（快速排班）</strong>
+            <button id="btn-close-batch" class="icon-close" type="button" aria-label="關閉">&times;</button>
+          </div>
+          <div class="batch-grid">
+            <div class="batch-field">
+              <label for="batch-start-day">起始日</label>
+              <select id="batch-start-day" class="select-control"></select>
+            </div>
+            <div class="batch-field">
+              <label for="batch-end-day">結束日</label>
+              <select id="batch-end-day" class="select-control"></select>
+            </div>
+            <div class="batch-field">
+              <label for="batch-host">主持</label>
+              <input id="batch-host" type="text" class="text-input" list="batch-duty-datalist" placeholder="選擇或輸入主持姓名（留空不變更）">
+            </div>
+            <div class="batch-field">
+              <label for="batch-av">視訊／音效</label>
+              <input id="batch-av" type="text" class="text-input" list="batch-duty-datalist" placeholder="選擇或輸入視訊/音效姓名（留空不變更）">
+            </div>
+          </div>
+          <datalist id="batch-duty-datalist"></datalist>
+          <div class="batch-footer">
+            <div class="batch-options">
+              <label class="checkbox-label">
+                <input id="batch-skip-holidays" type="checkbox" checked>
+                <span>跳過週末與黃底假日</span>
+              </label>
+              <label class="checkbox-label">
+                <input id="batch-wed-keep-host" type="checkbox" checked>
+                <span>週三「主持」若已填寫（如新高峰團隊）則保留不覆蓋</span>
+              </label>
+            </div>
+            <button id="btn-apply-batch" class="btn btn-primary btn-sm" type="button">套用至所選區間</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 操作提示條 -->
+      <div class="usage-tip">
+        <span>💡 提示：直接點擊課表任一儲存格即可輸入；點擊「主持」或「視訊/音效」會彈出本月值星名單供快速點選，也可直接打字自訂；<strong>點擊「日期」格</strong>（或電腦滑鼠移入）可切換該列<strong>黃底假日標示</strong>或<strong>主題紅字強調</strong>。</span>
+        <span class="mobile-swipe-hint">📱 手機／平板可左右滑動課表編輯完整欄位（日期與星期已自動鎖定於左側）</span>
+      </div>
+
+      <!-- 課表海報紙張畫布（完整呈現附件格式） -->
+      <section class="poster-viewport">
+        <div id="poster-sheet" class="poster-sheet">
+          <table class="schedule-table" id="schedule-table">
+            <colgroup>
+              <col class="col-date">
+              <col class="col-weekday">
+              <col class="col-topic">
+              <col class="col-speaker">
+              <col class="col-host">
+              <col class="col-av">
+            </colgroup>
+            <thead>
+              <tr class="header-title-row">
+                <th colspan="6" id="poster-title-cell">鑫成通訊處 116年01月 週會/晨會課表</th>
+              </tr>
+              <tr class="header-duty-row">
+                <th colspan="6" id="poster-duty-cell"></th>
+              </tr>
+              <tr class="header-flow-row">
+                <th colspan="6" id="poster-flow-cell"></th>
+              </tr>
+              <tr class="header-cols-row">
+                <th>日期</th>
+                <th>星期</th>
+                <th>主題</th>
+                <th>講師</th>
+                <th>主持</th>
+                <th>視訊/音效</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 浮動值星下拉選單（用於主持與視訊/音效儲存格） -->
+  <div id="duty-popover" class="duty-popover hidden no-print" role="listbox"></div>
+
+  <!-- 浮動列樣式選單（供 iPad / 手機點擊日期格切換黃底與紅字） -->
+  <div id="row-style-popover" class="row-style-popover hidden no-print" role="menu"></div>
+
+  <!-- 匯出進度遮罩 -->
+  <div id="export-overlay" class="export-overlay hidden no-print">
+    <div class="export-modal">
+      <div class="spinner"></div>
+      <div id="export-status-text" class="export-status-text">正在產製高解析度海報 PDF...</div>
+      <div id="export-sub-text" class="export-sub-text">請稍候，正在排版 116 年課表頁面</div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <!-- 專用列印舞台（僅在 window.print() 時顯示，確保向量列印零雜質、單頁滿版） -->
+  <div id="print-stage" class="print-stage"></div>
+
+  <!-- 專用離屏 PDF 渲染容器 -->
+  <div id="pdf-render-sandbox" class="pdf-render-sandbox" aria-hidden="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

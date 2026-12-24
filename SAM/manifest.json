@@ -1,0 +1,23 @@
+{
+  "name": "SAM 百分卡活動量管理系統",
+  "short_name": "SAM 百分卡",
+  "description": "推銷＆增員百分卡活動量管理，支援 Google 行事曆雙向同步",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1a73e8",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
