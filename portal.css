@@ -224,6 +224,13 @@ a.module-card:hover {
   flex: 1;
 }
 
+.card-notice-red {
+  display: block;
+  margin-top: 6px;
+  color: #dc2626;
+  font-weight: 700;
+}
+
 .card-tags {
   display: flex;
   flex-wrap: wrap;

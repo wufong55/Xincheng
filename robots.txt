@@ -1,0 +1,6 @@
+# 封鎖靜態資料與更新腳本目錄；HTML 頁面透過 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet"> 指示搜尋引擎不予收錄
+User-agent: *
+Disallow: /products/data/
+Disallow: /products/scripts/
+Disallow: /*/products/data/
+Disallow: /*/products/scripts/

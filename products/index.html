@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet">
+  <title>南山商品 DM 與保單條款全文搜尋｜鑫成行政模組</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+  <meta name="theme-color" content="#0f2540">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top-row">
+        <a href="../index.html" class="back-link">← 返回鑫成行政模組首頁</a>
+        <div class="header-status-group">
+          <span id="catalog-stats-chip" class="status-chip">載入商品目錄中…</span>
+          <span id="fulltext-status-chip" class="status-chip loading">⏳ 準備載入 DM／條款全文索引…</span>
+        </div>
+      </div>
+      <div class="header-brand">
+        <img src="./icon.svg" alt="南山商品搜尋圖示" class="header-icon" width="52" height="52">
+        <div>
+          <h1>南山人壽 商品 DM 與條款全文搜尋模組</h1>
+          <p>收錄官網「商品一覽」全 11 大分類商品｜支援中文名稱、英文商品代號（如 WEHS、AYUPL5）與 DM／保單條款內文檢索</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Search Panel -->
+    <section class="search-panel" aria-label="商品搜尋區">
+      <div class="search-box-row">
+        <div class="search-input-wrap">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="search-input"
+            type="search"
+            class="search-input"
+            placeholder="輸入中文商品名稱、英文代號（如 WEHS / AYUPL5）或條款關鍵字（多關鍵字以空白分隔）"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button id="clear-search-btn" type="button" class="clear-btn" aria-label="清除搜尋">✕</button>
+        </div>
+        <button id="fav-toggle-btn" type="button" class="fav-toggle-btn" title="只看已收藏的常用商品">
+          <span>★</span> 我的收藏 (<span id="fav-count">0</span>)
+        </button>
+      </div>
+
+      <div class="search-options-row">
+        <div class="scope-pills" role="group" aria-label="搜尋範圍">
+          <span class="scope-label">搜尋範圍：</span>
+          <button type="button" class="scope-btn active" data-scope="all">全部（商品＋DM＋條款）</button>
+          <button type="button" class="scope-btn" data-scope="meta">僅查名稱／代號</button>
+          <button type="button" class="scope-btn" data-scope="dm">僅查 DM 內文</button>
+          <button type="button" class="scope-btn" data-scope="prov">僅查保單條款</button>
+        </div>
+
+        <div class="quick-chips" aria-label="快速關鍵字">
+          <span class="scope-label">快搜：</span>
+          <button type="button" class="quick-chip" data-q="WEHS">WEHS</button>
+          <button type="button" class="quick-chip" data-q="實支實付">實支實付</button>
+          <button type="button" class="quick-chip" data-q="門診手術">門診手術</button>
+          <button type="button" class="quick-chip" data-q="失智">失智</button>
+          <button type="button" class="quick-chip" data-q="外溢回饋">外溢回饋</button>
+          <button type="button" class="quick-chip" data-q="豁免保險費">豁免保險費</button>
+          <button type="button" class="quick-chip" data-q="等待期間">等待期間</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Category Tabs -->
+    <nav id="category-bar" class="category-bar" aria-label="商品分類"></nav>
+
+    <!-- Sub-category Bar -->
+    <div id="subcat-bar" class="subcat-bar" aria-label="子分類"></div>
+
+    <!-- Secondary Filter Toolbar -->
+    <section class="filter-toolbar" aria-label="進階篩選與排序">
+      <div class="filter-selects">
+        <label class="filter-group">
+          主附約
+          <select id="filter-main" class="filter-select">
+            <option value="">不限</option>
+            <option value="主約">主約</option>
+            <option value="附約">附約</option>
+            <option value="附加條款">附加條款</option>
+            <option value="批註條款">批註條款</option>
+            <option value="套裝型">套裝型</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          幣別
+          <select id="filter-currency" class="filter-select">
+            <option value="">不限</option>
+            <option value="新台幣">新台幣</option>
+            <option value="美元">美元</option>
+            <option value="澳幣">澳幣</option>
+            <option value="人民幣">人民幣</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          文件
+          <select id="filter-doc" class="filter-select">
+            <option value="">不限</option>
+            <option value="dm">有商品 DM</option>
+            <option value="prov">有保單條款</option>
+            <option value="both">DM 與條款皆有</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          狀態
+          <select id="filter-status" class="filter-select">
+            <option value="">不限</option>
+            <option value="active">僅看販售中</option>
+            <option value="discontinued">僅看已下架</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          排序
+          <select id="sort-select" class="filter-select">
+            <option value="relevance">關聯度優先</option>
+            <option value="code">代號 A → Z</option>
+            <option value="popular">熱門優先</option>
+            <option value="default">官網分類順序</option>
+          </select>
+        </label>
+
+        <button id="reset-filters-btn" type="button" class="reset-btn">重設篩選</button>
+      </div>
+
+      <div id="result-summary" class="result-summary">共 <strong>0</strong> 項商品</div>
+    </section>
+
+    <!-- Results Grid -->
+    <section id="product-grid" class="product-grid" aria-live="polite"></section>
+
+    <div id="load-more-wrap" class="load-more-wrap"></div>
+  </main>
+
+  <footer class="app-footer">
+    資料來源：<a href="https://www.nanshanlife.com.tw/nanshanlife/" target="_blank" rel="noopener">南山人壽官方網站</a>「商品一覽」公開資訊｜
+    DM 與保單條款原文請以官網最新公告之 PDF 檔案為準。<br>
+    <span id="footer-updated-info"></span>
+  </footer>
+
+  <!-- Modal: Product Detail & DM/Provision Fulltext Reader -->
+  <div id="reader-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-prod-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span id="modal-prod-code" class="modal-code-pill"></span>
+          <h2 id="modal-prod-title">商品名稱</h2>
+        </div>
+        <button id="modal-close-btn" type="button" class="modal-close" aria-label="關閉視窗">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <div class="modal-tab-group">
+          <button type="button" class="modal-tab active" data-tab="info">📌 商品資訊與檔案</button>
+          <button type="button" class="modal-tab" data-tab="dm" id="tab-btn-dm">📄 商品 DM 全文</button>
+          <button type="button" class="modal-tab" data-tab="prov" id="tab-btn-prov">📜 保單條款全文</button>
+        </div>
+        <div id="modal-pdf-links" class="modal-pdf-links"></div>
+      </div>
+
+      <div id="modal-search-bar" class="modal-search-bar">
+        <input id="modal-search-input" type="search" class="modal-search-input" placeholder="在目前文件中搜尋關鍵字…">
+        <span id="modal-hit-count" class="modal-hit-count">0 筆命中</span>
+        <button id="modal-prev-hit" type="button" class="modal-nav-btn">▲ 上一筆</button>
+        <button id="modal-next-hit" type="button" class="modal-nav-btn">▼ 下一筆</button>
+      </div>
+
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Preload lightweight catalog first -->
+  <script src="./data/catalog.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
