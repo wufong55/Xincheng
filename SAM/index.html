@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
-  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
   <title>SAM 百分卡活動量管理系統 — Google 行事曆雙向同步版</title>
   <!-- APP 顯示小圖（瀏覽器分頁 / iOS 主畫面 / Android PWA） -->
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-180.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#1a73e8" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SAM 百分卡" />
@@ -24,29 +24,31 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
-          },
-          colors: {
-            gcal: {
-              blue: '#1a73e8',
-              blueDark: '#1557b0',
-              blueSoft: '#e8f0fe',
-              recruit: '#e85d04',
-              recruitDark: '#c2410c',
-              recruitSoft: '#fff0e6',
-              meetingBg: '#2b2d42',
-              meetingAccent: '#facc15',
-              other: '#188038',
-              otherSoft: '#e6f4ea',
-              grid: '#dadce0',
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+            },
+            colors: {
+              gcal: {
+                blue: '#1a73e8',
+                blueDark: '#1557b0',
+                blueSoft: '#e8f0fe',
+                recruit: '#e85d04',
+                recruitDark: '#c2410c',
+                recruitSoft: '#fff0e6',
+                meetingBg: '#2b2d42',
+                meetingAccent: '#facc15',
+                other: '#188038',
+                otherSoft: '#e6f4ea',
+                grid: '#dadce0',
+              }
             }
           }
         }
-      }
+      };
     }
   </script>
   <style>
@@ -113,11 +115,28 @@
       -webkit-user-select: none;
       cursor: ns-resize;
     }
-    /* iOS / Android 動態視窗高度與觸控流暢捲動 */
+    /* 斷網導致 Tailwind CDN 未載入時的最低限度保底，避免隱藏彈窗全部攤開 */
+    .hidden {
+      display: none !important;
+    }
+    /* iOS / Android 動態視窗高度與四邊安全區（支援 iPad / iPhone 全螢幕 App 模式） */
     .app-shell {
       height: 100vh;
       height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-right: env(safe-area-inset-right);
       padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+    }
+    .sidebar-safe-area {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    @media (min-width: 1024px) {
+      .sidebar-safe-area {
+        padding-top: 0;
+        padding-bottom: 0;
+      }
     }
     .touch-scroll {
       -webkit-overflow-scrolling: touch;
@@ -149,15 +168,17 @@
 </head>
 <body class="bg-white text-slate-800 font-sans antialiased app-shell flex flex-col overflow-hidden">
 
+  <!-- CDN 離線保底提示條（僅在首次離線且未載入 Tailwind 時顯示） -->
+  <div id="cdnFallbackBanner" class="hidden" style="background:#fef3c7;color:#92400e;border-bottom:1px solid #f59e0b;padding:10px 14px;font-size:13px;z-index:60;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span>⚠️ 目前偵測到網路不穩或離線，介面樣式未完整載入。請連上網路後重新整理（連過一次即可快取離線開啟）。</span>
+      <button type="button" onclick="location.reload()" style="background:#d97706;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;">重新整理</button>
+    </div>
+  </div>
+
   <!-- ==================== 頂部導覽列 (Google Calendar 風格) ==================== -->
   <header class="bg-white border-b border-gcal-grid px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-20">
     <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
-      <!-- 返回鑫成模組總入口 -->
-      <a href="../index.html" class="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg border border-gcal-grid bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-700 transition shrink-0" title="返回鑫成通訊處行政輔助功能首頁">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/></svg>
-        <span class="hidden sm:inline">首頁</span>
-      </a>
-
       <!-- 漢堡選單 -->
       <button onclick="toggleSidebar()" class="p-2 rounded-full hover:bg-slate-100 text-slate-600 transition active:scale-95 shrink-0" title="展開/收合側欄（月曆與活動積木）">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -377,7 +398,7 @@
   <div class="flex-1 flex overflow-hidden relative">
 
     <!-- 左側邊欄：迷你月曆 + 活動積木面板（手機／iPad 全高抽屜） -->
-    <aside id="sidebar" class="w-72 bg-white border-r border-gcal-grid flex flex-col shrink-0 overflow-y-auto touch-scroll fixed lg:static inset-y-0 left-0 z-40 transition-transform duration-200 -translate-x-full lg:translate-x-0 shadow-2xl lg:shadow-none">
+    <aside id="sidebar" class="w-72 bg-white border-r border-gcal-grid flex flex-col shrink-0 overflow-y-auto touch-scroll sidebar-safe-area fixed lg:static inset-y-0 left-0 z-40 transition-transform duration-200 -translate-x-full lg:translate-x-0 shadow-2xl lg:shadow-none">
       <!-- 手機／iPad 側欄標題列 -->
       <div class="lg:hidden flex items-center justify-between px-3.5 py-3 border-b border-slate-100 bg-slate-50 shrink-0">
         <span class="text-sm font-bold text-slate-800">月曆與活動積木</span>
@@ -2638,6 +2659,55 @@
     }
 
     // ==================== 15. Google Calendar API 雙向同步引擎 ====================
+    const GCAL_SESSION_TOKEN_KEY = 'sam_gcal_session_token_v1';
+    let gcalTokenClientId = '';
+    let gcalGsiLoading = false;
+
+    function isStandaloneAppMode() {
+      return window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }
+
+    function saveSessionToken(token, expiry) {
+      try {
+        sessionStorage.setItem(GCAL_SESSION_TOKEN_KEY, JSON.stringify({ token, expiry }));
+      } catch {}
+    }
+
+    function clearSessionToken() {
+      try { sessionStorage.removeItem(GCAL_SESSION_TOKEN_KEY); } catch {}
+    }
+
+    function restoreSessionToken() {
+      try {
+        const raw = sessionStorage.getItem(GCAL_SESSION_TOKEN_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.token && Number(parsed.expiry) > Date.now() + 60000) {
+          gcalAccessToken = parsed.token;
+          gcalTokenExpiry = Number(parsed.expiry);
+        } else {
+          clearSessionToken();
+        }
+      } catch {}
+    }
+
+    // 離線喚醒後重連網路時，自動補載 Google Identity Services 腳本
+    function loadGoogleGsiScript() {
+      return new Promise((resolve) => {
+        if (window.google?.accounts?.oauth2) { resolve(true); return; }
+        if (gcalGsiLoading) { resolve(false); return; }
+        gcalGsiLoading = true;
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.defer = true;
+        s.onload = () => { gcalGsiLoading = false; resolve(!!window.google?.accounts?.oauth2); };
+        s.onerror = () => { gcalGsiLoading = false; resolve(false); };
+        document.head.appendChild(s);
+      });
+    }
+
     function getEffectiveClientId() {
       return (state.settings.gcalClientId || '').trim() || DEFAULT_GOOGLE_CLIENT_ID.trim();
     }
@@ -2667,29 +2737,59 @@
         showToast('請先填入 Google Client ID');
         return;
       }
+      if (!navigator.onLine) {
+        showToast('目前處於離線狀態，請連上網路後再同步 Google');
+        return;
+      }
       if (isGoogleConnected()) {
         syncWithGoogleCalendar();
         return;
       }
       if (!window.google?.accounts?.oauth2) {
-        showToast('Google 登入元件載入中，請稍候再試');
+        showToast('正在載入 Google 登入元件，請稍候再點一次');
+        loadGoogleGsiScript().then((ok) => {
+          if (ok) showToast('Google 登入元件已就緒，請再點一次「連結 Google」');
+          else showToast('無法載入 Google 登入元件，請確認網路連線');
+        });
         return;
       }
-      gcalTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: GCAL_SCOPE,
-        callback: (resp) => {
-          if (resp.error) {
-            showToast('授權未完成：' + resp.error);
-            return;
+      if (!gcalTokenClient || gcalTokenClientId !== clientId) {
+        gcalTokenClientId = clientId;
+        gcalTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: GCAL_SCOPE,
+          callback: (resp) => {
+            if (resp.error) {
+              showToast('授權未完成：' + resp.error);
+              return;
+            }
+            gcalAccessToken = resp.access_token;
+            gcalTokenExpiry = Date.now() + Number(resp.expires_in || 3600) * 1000;
+            saveSessionToken(gcalAccessToken, gcalTokenExpiry);
+            updateGoogleSyncUI();
+            syncWithGoogleCalendar();
+          },
+          error_callback: (err) => {
+            const type = err?.type || '';
+            if (type === 'popup_failed_to_open') {
+              showToast(
+                isStandaloneAppMode()
+                  ? '登入視窗被阻擋！請到 iPad／手機「設定 → Safari → 關閉阻擋彈出式視窗」，或先改用 Safari 開啟'
+                  : '登入彈窗被瀏覽器阻擋，請允許彈出式視窗後再試'
+              );
+            } else if (type === 'popup_closed') {
+              showToast('已關閉 Google 登入視窗');
+            } else {
+              showToast('Google 登入失敗，請稍後再試' + (type ? ` (${type})` : ''));
+            }
           }
-          gcalAccessToken = resp.access_token;
-          gcalTokenExpiry = Date.now() + Number(resp.expires_in || 3600) * 1000;
-          updateGoogleSyncUI();
-          syncWithGoogleCalendar();
-        }
-      });
-      gcalTokenClient.requestAccessToken({ prompt: '' });
+        });
+      }
+      try {
+        gcalTokenClient.requestAccessToken({ prompt: '' });
+      } catch (err) {
+        showToast('無法開啟 Google 登入視窗，請確認未阻擋彈出視窗');
+      }
     }
 
     function disconnectGoogle() {
@@ -2698,6 +2798,7 @@
       }
       gcalAccessToken = null;
       gcalTokenExpiry = 0;
+      clearSessionToken();
       updateGoogleSyncUI();
       closeSettingsModal();
       showToast('已中斷 Google 連結');
@@ -2715,6 +2816,7 @@
       if (res.status === 401) {
         gcalAccessToken = null;
         gcalTokenExpiry = 0;
+        clearSessionToken();
         updateGoogleSyncUI();
         throw new Error('Google 授權已過期，請再點一下「連結 Google」續接');
       }
@@ -2932,6 +3034,10 @@
 
     // ==================== 16. 初始化 ====================
     window.addEventListener('DOMContentLoaded', () => {
+      if (!window.tailwind) {
+        document.getElementById('cdnFallbackBanner')?.classList.remove('hidden');
+      }
+      restoreSessionToken();
       initModalSelects();
       const hasData = loadStorage();
       if (!hasData) loadDemoEvents();
@@ -2940,6 +3046,11 @@
       updateGoogleSyncUI();
       // 手機窄螢幕預設啟動單日檢視，iPad 與桌機預設週檢視
       switchView(window.innerWidth < 640 ? 'day' : 'week');
+
+      // 註冊離線快取 Service Worker（僅於 HTTPS 或 localhost 啟用，避免 iPad App 模式喚醒白屏）
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     });
   </script>
 </body>
