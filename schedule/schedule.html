@@ -7,9 +7,12 @@
   <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="鑫成課表">
   <title>鑫成通訊處 週會/晨會課表系統</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+  <link rel="manifest" href="../manifest.json">
   <meta name="theme-color" content="#0f2540">
   <link rel="stylesheet" href="styles.css">
   <script src="../libs/html2canvas.min.js"></script>
@@ -261,6 +264,21 @@
       <div class="spinner"></div>
       <div id="export-status-text" class="export-status-text">正在產製高解析度海報 PDF...</div>
       <div id="export-sub-text" class="export-sub-text">請稍候，正在排版 116 年課表頁面</div>
+    </div>
+  </div>
+
+  <!-- iPad / 手機 App 模式專用匯出完成視窗（提供原生分享 / AirPrint 列印 / 儲存檔案） -->
+  <div id="export-ready-overlay" class="export-overlay hidden no-print">
+    <div class="export-modal export-ready-modal">
+      <div class="export-ready-icon">📄</div>
+      <div id="export-ready-title" class="export-status-text">檔案已產製完成</div>
+      <div id="export-ready-filename" class="export-ready-filename"></div>
+      <div id="export-ready-hint" class="export-sub-text">在 iPad／手機 App 模式下，點擊下方按鈕即可透過系統選單「儲存到檔案」、「列印（AirPrint）」或傳送至 LINE。</div>
+      <div class="export-ready-actions">
+        <button id="btn-export-ready-share" class="btn btn-primary" type="button">📤 分享／儲存到檔案／AirPrint 列印</button>
+        <button id="btn-export-ready-download" class="btn btn-outline" type="button">⬇️ 直接下載／另開預覽</button>
+        <button id="btn-export-ready-close" class="btn btn-ghost" type="button">關閉</button>
+      </div>
     </div>
   </div>
 

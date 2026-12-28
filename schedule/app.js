@@ -55,6 +55,21 @@
   let activeRowStyleTarget = null;
   let toastTimer = null;
   let syncSeq = 0;
+  let pendingExportPayload = null; // { blob, url, filename, mimeType }
+
+  function isAppleTouchDevice() {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua);
+    const isIPadOSDesktopUA = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    return isIOS || isIPadOSDesktopUA;
+  }
+
+  function isStandaloneAppMode() {
+    return Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
 
   function getAdYear(rocYear = currentRocYear) {
     return rocYear + 1911;
@@ -716,6 +731,13 @@
     exportOverlay: document.getElementById('export-overlay'),
     exportStatusText: document.getElementById('export-status-text'),
     exportSubText: document.getElementById('export-sub-text'),
+    exportReadyOverlay: document.getElementById('export-ready-overlay'),
+    exportReadyTitle: document.getElementById('export-ready-title'),
+    exportReadyFilename: document.getElementById('export-ready-filename'),
+    exportReadyHint: document.getElementById('export-ready-hint'),
+    btnExportReadyShare: document.getElementById('btn-export-ready-share'),
+    btnExportReadyDownload: document.getElementById('btn-export-ready-download'),
+    btnExportReadyClose: document.getElementById('btn-export-ready-close'),
     printStage: document.getElementById('print-stage'),
     pdfRenderSandbox: document.getElementById('pdf-render-sandbox')
   };
@@ -1299,9 +1321,9 @@
   }
 
   // =========================================================
-  // PDF 匯出功能（單月 / 全年 12 個月，支援 A4 / B4 / A3 海報）
+  // PDF 匯出功能（單月 / 全年 12 個月，支援 A4 / B4 / A3 海報與 iPad App 模式）
   // =========================================================
-  async function renderMonthToCanvas(monthIdx) {
+  async function renderMonthToCanvas(monthIdx, isMultiPage = false) {
     els.pdfRenderSandbox.innerHTML = '';
     const pageDiv = document.createElement('div');
     pageDiv.className = 'pdf-poster-page';
@@ -1310,9 +1332,12 @@
 
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const isMobile = window.innerWidth <= 768;
+    // 精準偵測 iPad（含 iPadOS 桌機模式 UA）與手機，避免 12 頁連續繪製觸發 WebKit 記憶體上限
+    const isConstrainedDevice = isAppleTouchDevice() || window.innerWidth <= 900;
+    const scale = isConstrainedDevice ? (isMultiPage ? 1.65 : 2.1) : 3;
+
     const canvas = await window.html2canvas(pageDiv, {
-      scale: isMobile ? 2.2 : 3,
+      scale,
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false
@@ -1332,7 +1357,107 @@
     els.exportOverlay.classList.add('hidden');
   }
 
-  async function exportPdf(monthIndices, filename) {
+  function clearPendingExportPayload() {
+    if (pendingExportPayload && pendingExportPayload.url) {
+      const oldUrl = pendingExportPayload.url;
+      setTimeout(() => URL.revokeObjectURL(oldUrl), 3000);
+    }
+    pendingExportPayload = null;
+  }
+
+  function closeExportReadyModal() {
+    if (els.exportReadyOverlay) {
+      els.exportReadyOverlay.classList.add('hidden');
+    }
+    clearPendingExportPayload();
+  }
+
+  function canShareFile(blob, filename, mimeType) {
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || typeof File !== 'function') {
+      return false;
+    }
+    try {
+      const file = new File([blob], filename, { type: mimeType });
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
+  }
+
+  function triggerSafeBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // 延遲釋放 Blob URL，避免 iPadOS / iOS 尚未開始下載即失效
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function openExportReadyModal(blob, filename, mimeType, customHint) {
+    clearPendingExportPayload();
+    const url = URL.createObjectURL(blob);
+    pendingExportPayload = { blob, url, filename, mimeType };
+
+    if (els.exportReadyTitle) {
+      els.exportReadyTitle.textContent = mimeType === 'application/pdf' ? 'PDF 海報已產製完成' : '備份檔案已準備完成';
+    }
+    if (els.exportReadyFilename) {
+      els.exportReadyFilename.textContent = filename;
+    }
+    if (els.exportReadyHint) {
+      els.exportReadyHint.textContent =
+        customHint ||
+        '在 iPad／手機 App 模式下，點擊下方「分享／儲存」即可透過系統選單儲存到「檔案」、AirPrint 列印或傳送至 LINE。';
+    }
+
+    const shareSupported = canShareFile(blob, filename, mimeType);
+    if (els.btnExportReadyShare) {
+      els.btnExportReadyShare.classList.toggle('hidden', !shareSupported);
+    }
+    if (els.exportReadyOverlay) {
+      els.exportReadyOverlay.classList.remove('hidden');
+    }
+  }
+
+  async function deliverExportedFile(blob, filename, mimeType, { forPrint = false } = {}) {
+    const appleTouch = isAppleTouchDevice();
+    const standalone = isStandaloneAppMode();
+
+    // 在 iPad / iPhone（特別是主畫面 App 模式）優先走系統原生分享選單，避免 <a download> 失效或覆蓋頁面卡住
+    if (appleTouch && (standalone || forPrint)) {
+      if (canShareFile(blob, filename, mimeType)) {
+        try {
+          const file = new File([blob], filename, { type: mimeType });
+          await navigator.share({ files: [file], title: filename });
+          showToast(`已開啟系統分享選單：${filename}`);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            return; // 使用者主動取消分享
+          }
+          // 若產製耗時超過 iOS 手勢有效時間（NotAllowedError），改跳出單鍵確認視窗重新取得手勢
+        }
+      }
+      openExportReadyModal(
+        blob,
+        filename,
+        mimeType,
+        forPrint
+          ? 'iPad 主畫面 App 模式請點下方「分享／AirPrint 列印」，於系統選單中選擇「列印」即可透過 AirPrint 印出海報。'
+          : undefined
+      );
+      return;
+    }
+
+    triggerSafeBlobDownload(blob, filename);
+    showToast(`已成功輸出檔案：${filename}`);
+  }
+
+  async function exportPdf(monthIndices, filename, { forPrint = false } = {}) {
     if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
       alert('PDF 產製模組尚未載入完成，請確認 libs 資料夾完整。');
       return;
@@ -1343,11 +1468,12 @@
     const sizeKey = els.paperSizeSelect.value || 'a4';
     const paper = PAPER_SIZES[sizeKey] || PAPER_SIZES.a4;
     const { jsPDF } = window.jspdf;
+    const isMultiPage = monthIndices.length > 1;
 
     try {
       showExportOverlay(
         `正在產製 ${paper.label} 課表 PDF...`,
-        monthIndices.length === 1
+        !isMultiPage
           ? `正在繪製 ${currentRocYear}年${pad2(monthIndices[0] + 1)}月 課表海報`
           : `準備繪製 1 / ${monthIndices.length} 頁`
       );
@@ -1361,22 +1487,32 @@
 
       for (let i = 0; i < monthIndices.length; i++) {
         const mIdx = monthIndices[i];
-        if (monthIndices.length > 1) {
+        if (isMultiPage) {
           els.exportSubText.textContent = `正在繪製 ${currentRocYear}年${pad2(mIdx + 1)}月（第 ${i + 1} / ${monthIndices.length} 頁）...`;
         }
-        const canvas = await renderMonthToCanvas(mIdx);
-        const imgData = canvas.toDataURL('image/jpeg', 0.96);
+        const canvas = await renderMonthToCanvas(mIdx, isMultiPage);
+        const imgData = canvas.toDataURL('image/jpeg', isMultiPage ? 0.92 : 0.95);
+
+        // 立刻釋放 Canvas 記憶體，避免 iPad 連續繪製 12 頁時記憶體不足閃退
+        canvas.width = 0;
+        canvas.height = 0;
 
         if (i > 0) {
           doc.addPage([paper.widthMm, paper.heightMm], 'portrait');
         }
         doc.addImage(imgData, 'JPEG', 0, 0, paper.widthMm, paper.heightMm, undefined, 'FAST');
+
+        if (isMultiPage) {
+          await new Promise(resolve => setTimeout(resolve, 16));
+        }
       }
 
-      doc.save(filename);
-      showToast(`已成功輸出 PDF：${filename}`);
+      const pdfBlob = doc.output('blob');
+      hideExportOverlay();
+      await deliverExportedFile(pdfBlob, filename, 'application/pdf', { forPrint });
     } catch (err) {
       console.error('匯出 PDF 失敗：', err);
+      hideExportOverlay();
       alert('產製 PDF 時發生錯誤：' + (err.message || err));
     } finally {
       hideExportOverlay();
@@ -1384,7 +1520,7 @@
   }
 
   // =========================================================
-  // 向量海報列印（window.print）
+  // 向量海報列印（桌機/Safari 使用 window.print；iPad 主畫面 App 模式自動轉 PDF AirPrint 分享）
   // =========================================================
   let dynamicPrintStyleEl = null;
 
@@ -1393,6 +1529,12 @@
     closeRowStylePopover();
     const sizeKey = els.paperSizeSelect.value || 'a4';
     const paper = PAPER_SIZES[sizeKey] || PAPER_SIZES.a4;
+
+    if (isAppleTouchDevice() && isStandaloneAppMode()) {
+      const filename = `鑫成通訊處_${currentRocYear}年${pad2(currentMonth + 1)}月_週會晨會課表_${paper.label}.pdf`;
+      exportPdf([currentMonth], filename, { forPrint: true });
+      return;
+    }
 
     if (!dynamicPrintStyleEl) {
       dynamicPrintStyleEl = document.createElement('style');
@@ -1494,15 +1636,8 @@
 
   function handleExportJson() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `鑫成通訊處_${currentRocYear}年課表備份.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast(`已匯出 ${currentRocYear} 年全年課表 JSON 備份檔`);
+    const filename = `鑫成通訊處_${currentRocYear}年課表備份.json`;
+    deliverExportedFile(blob, filename, 'application/json');
   }
 
   function handleImportJson(file) {
@@ -1630,6 +1765,40 @@
       e.target.value = '';
     });
 
+    // iPad / 手機匯出完成視窗按鈕事件
+    if (els.btnExportReadyShare) {
+      els.btnExportReadyShare.addEventListener('click', async () => {
+        if (!pendingExportPayload) return;
+        const { blob, filename, mimeType } = pendingExportPayload;
+        try {
+          const file = new File([blob], filename, { type: mimeType });
+          await navigator.share({ files: [file], title: filename });
+          closeExportReadyModal();
+          showToast(`已分享／儲存：${filename}`);
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          showToast('系統分享未支援此檔案，請改點「直接下載／另開預覽」');
+        }
+      });
+    }
+
+    if (els.btnExportReadyDownload) {
+      els.btnExportReadyDownload.addEventListener('click', () => {
+        if (!pendingExportPayload) return;
+        const { blob, url, filename, mimeType } = pendingExportPayload;
+        if (isAppleTouchDevice() && isStandaloneAppMode() && mimeType === 'application/pdf') {
+          window.open(url, '_blank', 'noopener');
+        } else {
+          triggerSafeBlobDownload(blob, filename);
+        }
+        showToast(`已觸發下載／預覽：${filename}`);
+      });
+    }
+
+    if (els.btnExportReadyClose) {
+      els.btnExportReadyClose.addEventListener('click', closeExportReadyModal);
+    }
+
     // 重設本月
     els.btnResetMonth.addEventListener('click', handleResetMonth);
 
@@ -1674,6 +1843,16 @@
     renderCurrentMonth();
     // 啟動時背景檢查當年度正式公告假日（116 年已有內建正式資料，若切至 117+ 年會自動連線檢查）
     syncHolidaysForCurrentYear({ manual: false });
+
+    // 註冊離線 Service Worker，讓 iPad / 手機主畫面 App 無網路時也能正常開啟
+    if (
+      'serviceWorker' in navigator &&
+      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+      });
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
