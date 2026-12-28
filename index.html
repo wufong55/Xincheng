@@ -155,6 +155,13 @@
         // 忽略無法讀取的情況
       }
     })();
+
+    // 註冊輕量 Service Worker，讓 iPad / 手機主畫面 App 即使離線也能正常開啟首頁與課表
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      });
+    }
   </script>
 </body>
 </html>
